@@ -228,18 +228,32 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
     let side = position.side_to_move();
     let my_bb = position.player_bitboard(side);
     let mut result = alloc::vec::Vec::new();
+    // Outside check, only moving the king or the first blocker on a ray
+    // from it can expose the king. Rook rays also cover lances.
+    let needs_check = match position.king_position(side) {
+        Some(king) if !is_in_check_partial_lite(position) => {
+            let occupied = !position.vacant_bitboard();
+            position.piece_kind_bitboard(PieceKind::King)
+                | normal::rook_range(king.file(), king.rank(), occupied)
+                | normal::bishop_range(king.file(), king.rank(), occupied)
+        }
+        Some(_) => my_bb,
+        None => Bitboard::empty(),
+    };
     for from in my_bb {
+        let check_safety = needs_check.contains(from);
         let to_candidates = prelegality::normal_from_candidates(position, from);
         for (index, to_candidates) in to_candidates.into_iter().enumerate() {
             let promote = index == 1;
             for to in to_candidates {
                 let mv = Move::Normal { from, to, promote };
-                let mut next = position.clone();
-                if next.make_move(mv).is_none() {
-                    continue;
-                }
-                if prelegality::will_king_be_captured(&next) == Some(true) {
-                    continue;
+                if check_safety {
+                    let mut next = position.clone();
+                    if next.make_move(mv).is_none()
+                        || prelegality::will_king_be_captured(&next) == Some(true)
+                    {
+                        continue;
+                    }
                 }
                 result.push(mv);
             }
@@ -482,6 +496,26 @@ mod tests {
                 .unwrap();
         let result = all_legal_moves_partial(&position);
         assert_eq!(result.len(), 7);
+    }
+
+    #[test]
+    fn legal_moves_match_individual_checks() {
+        for sfen in [
+            "sfen 4r3k/9/9/9/4G4/9/2S6/9/4K4 b - 1",   // rook pin
+            "sfen 8k/9/9/9/b8/9/2S6/9/4K4 b - 1",      // bishop pin
+            "sfen 4r3k/9/9/9/9/9/3G5/9/4K4 b - 1",     // in check
+            "sfen 3g1ks2/6g2/4S4/7B1/9/9/9/9/9 b - 1", // no king for Black
+        ] {
+            let position = PartialPosition::from_usi(sfen).unwrap();
+            let moves = all_legal_moves_partial(&position);
+            for mv in prelegality::all_valid_moves(&position) {
+                assert_eq!(
+                    moves.contains(&mv),
+                    is_legal_partial_lite(&position, mv),
+                    "{sfen} {mv:?}"
+                );
+            }
+        }
     }
 
     #[test]
