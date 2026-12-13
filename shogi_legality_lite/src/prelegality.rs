@@ -324,20 +324,33 @@ pub fn all_valid_moves(position: &PartialPosition) -> impl Iterator<Item = Move>
 fn all_valid_moves_without_nested_drop_pawn_mate(
     position: &PartialPosition,
 ) -> impl Iterator<Item = Move> + '_ {
-    Square::all()
-        .flat_map(|from| {
-            Square::all().flat_map(move |to| {
-                [false, true]
-                    .into_iter()
-                    .map(move |promote| Move::Normal { from, to, promote })
+    let side = position.side_to_move();
+    let normal = position.player_bitboard(side).flat_map(move |from| {
+        let [plain, promoted] = normal_from_candidates(position, from);
+        plain
+            .map(move |to| Move::Normal {
+                from,
+                to,
+                promote: false,
             })
+            .chain(promoted.map(move |to| Move::Normal {
+                from,
+                to,
+                promote: true,
+            }))
+    });
+    let hand = position.hand_of_a_player(side);
+    let drops = shogi_core::Hand::all_hand_pieces()
+        .filter(move |&kind| hand.count(kind).unwrap_or(0) > 0)
+        .flat_map(move |kind| {
+            let piece = Piece::new(kind, side);
+            position
+                .vacant_bitboard()
+                .map(move |to| Move::Drop { piece, to })
         })
-        .chain(
-            Piece::all()
-                .into_iter()
-                .flat_map(|piece| Square::all().map(move |to| Move::Drop { piece, to })),
-        )
-        .filter(|&mv| is_valid_impl(position, mv, false))
+        // Do not recurse into another pawn-drop mate search.
+        .filter(move |&mv| is_valid_impl(position, mv, false));
+    normal.chain(drops)
 }
 
 /// Can `side` play a move that captures the opponent's king?
@@ -467,6 +480,18 @@ mod tests {
             to: Square::SQ_1C,
         };
         assert!(is_valid(&position, mv));
+    }
+
+    #[test]
+    fn mate_search_finds_the_only_escape() {
+        for (sfen, mate) in [
+            ("sfen 7lk/7p1/9/9/9/9/9/9/8R w - 1", true),
+            ("sfen 7lk/7p1/9/9/9/9/9/9/8R w g 1", false), // block with gold
+            ("sfen 7lk/7p1/9/9/9/9/7n1/9/8R w - 1", false), // 2g1i+
+        ] {
+            let position = PartialPosition::from_usi(sfen).unwrap();
+            assert_eq!(is_mate(&position), Some(mate), "{sfen}");
+        }
     }
 
     #[test]
