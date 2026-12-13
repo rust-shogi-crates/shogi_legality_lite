@@ -1,0 +1,25 @@
+name: Termination
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prelegality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Charon and Lean
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y elan
+          make setup-termination ELAN=elan
+      - name: Prove recursive decrease and test a non-decreasing mutation
+        run: make test-termination ELAN=elan

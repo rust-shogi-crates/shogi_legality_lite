@@ -54,3 +54,21 @@ check-callgraph-cycles:
 	mkdir -p $(dir $(CALLGRAPH_CHECK_CYCLES_JSON))
 	$(PYTHON) scripts/callgraph_cycles.py $(CALLGRAPH_JSON) $(CALLGRAPH_CHECK_CYCLES_JSON)
 	cmp $(CALLGRAPH_CYCLES_JSON) $(CALLGRAPH_CHECK_CYCLES_JSON)
+
+.PHONY: setup-termination termination-lean check-termination
+ELAN ?= $(HOME)/.elan/bin/elan
+LEAN_VERSION := leanprover/lean4:v4.36.0
+
+setup-termination:
+	sh verification/setup.sh
+	$(ELAN) toolchain install $(LEAN_VERSION)
+
+termination-lean:
+	sh verification/generate.sh
+
+check-termination: termination-lean
+	$(ELAN) run $(LEAN_VERSION) lean target/verification/Termination.lean
+
+.PHONY: test-termination
+test-termination: check-termination
+	sh verification/test.sh "$(ELAN)" "$(LEAN_VERSION)"
