@@ -237,7 +237,8 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
                 | normal::rook_range(king.file(), king.rank(), occupied)
                 | normal::bishop_range(king.file(), king.rank(), occupied)
         }
-        _ => my_bb,
+        Some(_) => my_bb,
+        None => Bitboard::empty(),
     };
     for from in my_bb {
         let check_safety = needs_check.contains(from);
@@ -500,9 +501,10 @@ mod tests {
     #[test]
     fn legal_moves_match_individual_checks() {
         for sfen in [
-            "sfen 4r3k/9/9/9/4G4/9/2S6/9/4K4 b - 1", // rook pin
-            "sfen 8k/9/9/9/b8/9/2S6/9/4K4 b - 1",    // bishop pin
-            "sfen 4r3k/9/9/9/9/9/3G5/9/4K4 b - 1",   // in check
+            "sfen 4r3k/9/9/9/4G4/9/2S6/9/4K4 b - 1",   // rook pin
+            "sfen 8k/9/9/9/b8/9/2S6/9/4K4 b - 1",      // bishop pin
+            "sfen 4r3k/9/9/9/9/9/3G5/9/4K4 b - 1",     // in check
+            "sfen 3g1ks2/6g2/4S4/7B1/9/9/9/9/9 b - 1", // no king for Black
         ] {
             let position = PartialPosition::from_usi(sfen).unwrap();
             let moves = all_legal_moves_partial(&position);
