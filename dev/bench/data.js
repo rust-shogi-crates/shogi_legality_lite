@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1742479144397,
+  "lastUpdate": 1797157768950,
   "repoUrl": "https://github.com/rust-shogi-crates/shogi_legality_lite",
   "entries": {
     "Benchmark result (shogi_legality_lite)": [
@@ -1625,6 +1625,72 @@ window.BENCHMARK_DATA = {
             "name": "mate/mate 1",
             "value": 36178921,
             "range": "± 130166",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "3303362+koba-e964@users.noreply.github.com",
+            "name": "Hiroki Kobayashi",
+            "username": "koba-e964"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e95916cb5020c2b642634ce953bb839301d335d4",
+          "message": "Merge pull request #24 from rust-shogi-crates/fix-runtime-abi\n\nFix no_std runtime signatures and allocator warnings in CI",
+          "timestamp": "2026-12-13T19:26:56+09:00",
+          "tree_id": "b0c3c4d97e7f886a0f85da0294181c762c0b27d5",
+          "url": "https://github.com/rust-shogi-crates/shogi_legality_lite/commit/e95916cb5020c2b642634ce953bb839301d335d4"
+        },
+        "date": 1797157768405,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "perft/perft 0",
+            "value": 145,
+            "range": "± 2",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 1",
+            "value": 3524,
+            "range": "± 13",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 2",
+            "value": 106557,
+            "range": "± 435",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 3",
+            "value": 3047828,
+            "range": "± 1981",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 4",
+            "value": 86529269,
+            "range": "± 334097",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "mate/mate 0",
+            "value": 2997772,
+            "range": "± 139786",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "mate/mate 1",
+            "value": 31243324,
+            "range": "± 54753",
             "unit": "ns/iter"
           }
         ]
