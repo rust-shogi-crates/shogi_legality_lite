@@ -1,27 +1,29 @@
 // unoptimized version of memory-related functions
 
+use core::ffi::c_void;
+
 #[no_mangle]
-pub unsafe extern "C" fn memcpy(dest: *mut u8, src: *const u8, n: usize) -> *mut u8 {
+pub unsafe extern "C" fn memcpy(dest: *mut c_void, src: *const c_void, n: usize) -> *mut c_void {
     for i in 0..n {
-        let value = core::ptr::read(src.add(i));
-        core::ptr::write(dest.add(i), value);
+        let value = core::ptr::read(src.cast::<u8>().add(i));
+        core::ptr::write(dest.cast::<u8>().add(i), value);
     }
     dest
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn memset(b: *mut u8, c: i32, n: usize) -> *mut u8 {
+pub unsafe extern "C" fn memset(b: *mut c_void, c: i32, n: usize) -> *mut c_void {
     for i in 0..n {
-        core::ptr::write(b.add(i), c as u8);
+        core::ptr::write(b.cast::<u8>().add(i), c as u8);
     }
     b
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn memcmp(s1: *const u8, s2: *const u8, n: usize) -> i32 {
+pub unsafe extern "C" fn memcmp(s1: *const c_void, s2: *const c_void, n: usize) -> i32 {
     for i in 0..n {
-        let value1 = core::ptr::read(s1.add(i));
-        let value2 = core::ptr::read(s2.add(i));
+        let value1 = core::ptr::read(s1.cast::<u8>().add(i));
+        let value2 = core::ptr::read(s2.cast::<u8>().add(i));
         if value1 != value2 {
             return value1 as i32 - value2 as i32;
         }
@@ -98,21 +100,19 @@ mod simple_alloc {
                 return null_mut();
             }
 
-            let mut allocated = 0;
-            if self
-                .remaining
-                .fetch_update(Relaxed, Relaxed, |mut remaining| {
-                    if size > remaining {
-                        return None;
-                    }
-                    remaining -= size;
-                    remaining &= align_mask_to_round_down;
-                    allocated = remaining;
-                    Some(remaining)
-                })
-                .is_err()
-            {
-                return null_mut();
+            let mut remaining = self.remaining.load(Relaxed);
+            let allocated = loop {
+                if size > remaining {
+                    return null_mut();
+                }
+                let next = (remaining - size) & align_mask_to_round_down;
+                match self
+                    .remaining
+                    .compare_exchange_weak(remaining, next, Relaxed, Relaxed)
+                {
+                    Ok(_) => break next,
+                    Err(current) => remaining = current,
+                }
             };
             ARENA_BSS.arena.get().cast::<u8>().add(allocated)
         }
