@@ -38,3 +38,10 @@ make callgraph-cycles
 ```
 
 Use `make check-callgraph-cycles` to verify that the checked-in `callgraph_cycles.json` matches `callgraph.json`.
+
+## Recursive termination check
+
+Run `make setup-termination` once, then `make test-termination` to generate a Lean
+call relation from Charon LLBC and check its well-foundedness. See
+[verification](verification/README.md) for prerequisites, trusted assumptions,
+and the scope of the proof.

@@ -1,0 +1,13 @@
+repos:
+  - repo: local
+    hooks:
+      - id: verification-shell
+        name: Check verification shell syntax
+        language: system
+        entry: sh -c 'for file do sh -n "$file" || exit 1; done' --
+        files: ^verification/.*\.sh$
+      - id: verification-extractor
+        name: Check LLBC extractor syntax
+        language: system
+        entry: node --check
+        files: ^verification/extract\.mjs$
