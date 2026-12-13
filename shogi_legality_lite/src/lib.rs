@@ -209,6 +209,45 @@ fn keeps_king_safe(position: &PartialPosition, mv: Move) -> bool {
     next.make_move(mv).is_some() && will_king_be_captured(&next) != Some(true)
 }
 
+// Non-king replies must capture the checker or block its line of attack.
+#[cfg(feature = "alloc")]
+fn evasion_targets(position: &PartialPosition, king: Square) -> Bitboard {
+    let occupied = !position.vacant_bitboard();
+    let mut targets = Bitboard::empty();
+    for from in position.player_bitboard(position.side_to_move().flip()) {
+        let piece = position.piece_at(from).unwrap();
+        // A last-rank pawn in a malformed position cannot attack across files.
+        if piece.piece_kind() == PieceKind::Pawn && from.relative_rank(piece.color()) == 1 {
+            continue;
+        }
+        let attacks = normal::from_candidates_without_assertion(
+            occupied,
+            position,
+            piece,
+            from.file(),
+            from.rank(),
+        );
+        if !attacks.contains(king) {
+            continue;
+        }
+        if !targets.is_empty() {
+            return Bitboard::empty(); // Double check.
+        }
+        targets = Bitboard::single(from);
+        if piece.piece_kind() == PieceKind::Knight {
+            continue;
+        }
+        let df = king.file() as i8 - from.file() as i8;
+        let dr = king.rank() as i8 - from.rank() as i8;
+        let mut square = from;
+        for _ in 1..df.abs().max(dr.abs()) {
+            square = square.shift(df.signum(), dr.signum()).unwrap();
+            targets |= square;
+        }
+    }
+    targets
+}
+
 /// Finds all legal moves in the given position.
 ///
 /// If `position` is not in progress, no moves are considered to be legal.
@@ -229,7 +268,9 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
     // Outside check, only moving the king or the first blocker on a ray
     // from it can expose the king. Rook rays also cover lances.
     let king = position.king_position(side);
-    let in_check = king.is_some() && is_in_check_partial_lite(position);
+    let checked_king = king.filter(|_| is_in_check_partial_lite(position));
+    let in_check = checked_king.is_some();
+    let targets = checked_king.map(|king| evasion_targets(position, king));
     let needs_check = match king {
         Some(king) if !in_check => {
             let occupied = !position.vacant_bitboard();
@@ -243,7 +284,12 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
     for from in my_bb {
         let check_safety = needs_check.contains(from);
         let to_candidates = prelegality::normal_from_candidates(position, from);
-        for (index, to_candidates) in to_candidates.into_iter().enumerate() {
+        for (index, mut to_candidates) in to_candidates.into_iter().enumerate() {
+            if let Some(mask) = targets {
+                if Some(from) != king {
+                    to_candidates &= mask;
+                }
+            }
             let promote = index == 1;
             for to in to_candidates {
                 let mv = Move::Normal { from, to, promote };
@@ -259,13 +305,17 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
     if my_hand == Hand::new() {
         return result;
     }
+    let mut drops = position.vacant_bitboard();
+    if let Some(mask) = targets {
+        drops &= mask;
+    }
     for piece_kind in shogi_core::Hand::all_hand_pieces() {
         let count = unsafe { my_hand.count(piece_kind).unwrap_unchecked() };
         if count == 0 {
             continue;
         }
         let piece = Piece::new(piece_kind, side);
-        for to in position.vacant_bitboard() {
+        for to in drops {
             let mv = Move::Drop { piece, to };
             // A drop can block an attack but cannot expose the king.
             if prelegality::is_valid(position, mv) && (!in_check || keeps_king_safe(position, mv)) {
@@ -499,6 +549,11 @@ mod tests {
         for sfen in [
             "sfen 4r3k/9/9/9/4G4/9/2S6/9/4K4 b N 1",   // rook pin
             "sfen 8k/9/9/9/b8/9/2S6/9/4K4 b - 1",      // bishop pin
+            "sfen 7K1/9/9/9/7r1/9/9/9/k7p b G 1",      // immobile pawn must not wrap files
+            "sfen 8k/9/9/9/9/9/3n5/3G5/4K4 b BS 1",    // knight check
+            "sfen 4r3k/9/9/9/b8/9/9/9/4K4 b GS 1",     // double check
+            "sfen 4k4/9/9/9/8+B/9/9/9/K8 w gs 1",      // diagonal check
+            "sfen 4l3k/9/9/9/9/9/3G5/9/4K4 b BS 1",    // lance check
             "sfen 4r3k/9/9/9/9/9/3G5/9/4K4 b BS 1",    // in check, can interpose
             "sfen 3g1ks2/6g2/4S4/7B1/9/9/9/9/9 b G 1", // no king for Black
         ] {
