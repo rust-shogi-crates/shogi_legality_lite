@@ -9,3 +9,5 @@ This repository handles legality checking of moves in shogi. It consists of two 
 Functions in the `rlib` crate use no constant tables. Crates in this repository are `no_std`-aware, which means they are useful in embedded systems as well as ordinary applications.
 
 Benchmark results are available at: <https://rust-shogi-crates.github.io/shogi_legality_lite/dev/bench/>
+
+[Perft checks and benchmarks](shogi_legality_lite/examples/perft_harness/README.md)

@@ -1,0 +1,74 @@
+name: Perft
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: perft-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      report: ${{ steps.compare.outputs.report }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: main
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+      - name: Verify both revisions with the same harness and fixtures
+        run: |
+          (cd pr && cargo test --locked --example perft_harness)
+          harness=shogi_legality_lite/examples/perft_harness
+          mkdir -p "main/$harness"
+          cp -R "pr/$harness/." "main/$harness/"
+          for dir in main pr; do
+            (cd "$dir" && cargo run --release --locked --example perft_harness)
+          done
+      - name: Compare paired samples
+        id: compare
+        run: |
+          {
+            echo '### Perft benchmark'
+            echo
+            echo "main \`$(git -C main rev-parse --short HEAD)\` vs PR \`$(git -C pr rev-parse --short HEAD)\` · [Run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo
+            pr/target/release/examples/perft_harness bench main/target/release/examples/perft_harness
+          } > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "report=$(jq -Rs . report.md)" >> "$GITHUB_OUTPUT"
+
+  comment:
+    needs: benchmark
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Create or update the benchmark comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPORT: ${{ fromJSON(needs.benchmark.outputs.report) }}
+        run: |
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
+          id=$(gh api --paginate "$comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- perft-benchmark -->"))) | .id')
+          body=$(printf '<!-- perft-benchmark -->\n%s' "$REPORT")
+          if [[ -n "$id" ]]; then
+            gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body"
+          else
+            gh api --silent "$comments" -f body="$body"
+          fi
