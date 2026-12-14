@@ -31,6 +31,7 @@ jobs:
           persist-credentials: false
       - name: Verify both revisions with the same harness and fixtures
         run: |
+          (cd pr && cargo test --locked --example perft_harness)
           harness=shogi_legality_lite/examples/perft_harness
           mkdir -p "main/$harness"
           cp -R "pr/$harness/." "main/$harness/"

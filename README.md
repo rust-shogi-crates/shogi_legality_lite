@@ -41,3 +41,14 @@ On pull requests targeting `main`, the Perft workflow builds the base and head c
 It verifies both builds and publishes the comparison in the job summary.
 For same-repository PRs other than Dependabot updates, it also updates one PR comment.
 Timing differences are informational and do not gate merging.
+
+### Reading the comparison
+
+For each pair, time saved is `100 × (1 − candidate / baseline)`.
+The table reports the median of these savings and their sample standard deviation (SD) in percentage points.
+The median can differ from the savings calculated from the two median times.
+
+The 95% confidence interval for the median uses a two-sided sign test assuming independent pairs with a common median.
+With 12 pairs the bounds are the third and tenth smallest savings (96.1% coverage for continuous data).
+An interval containing zero leaves the direction unclear. Shared runner load can correlate samples, and the intervals are per position without correction for multiple comparisons.
+Repeat small effects on another run. A dash indicates fewer than two pairs for SD or six for a finite interval.

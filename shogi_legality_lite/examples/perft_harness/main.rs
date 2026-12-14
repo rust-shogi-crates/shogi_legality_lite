@@ -49,6 +49,40 @@ fn probe(sfen: &str, depth: usize, repetitions: usize) {
     println!("{nodes} {ms}");
 }
 
+fn median(samples: &mut [f64]) -> f64 {
+    samples.sort_by(f64::total_cmp);
+    let n = samples.len();
+    (samples[(n - 1) / 2] + samples[n / 2]) / 2.0
+}
+
+fn sample_sd(samples: &[f64]) -> Option<f64> {
+    let n = samples.len();
+    if n < 2 {
+        return None;
+    }
+    let mean = samples.iter().sum::<f64>() / n as f64;
+    let sum = samples.iter().map(|x| (x - mean).powi(2)).sum::<f64>();
+    Some((sum / (n - 1) as f64).sqrt())
+}
+
+// Invert the two-sided sign test. Each excluded Binomial(n, 0.5) tail
+// has probability at most 0.025. Use logs to avoid underflow for large n.
+fn median_ci(sorted: &[f64]) -> Option<(f64, f64)> {
+    let n = sorted.len();
+    let mut log_mass = -(n as f64) * std::f64::consts::LN_2;
+    let mut tail = 0.0;
+    let mut interval = None;
+    for k in 0..n / 2 {
+        tail += log_mass.exp();
+        if tail > 0.025 {
+            break;
+        }
+        interval = Some((sorted[k], sorted[n - 1 - k]));
+        log_mass += ((n - k) as f64 / (k + 1) as f64).ln();
+    }
+    interval
+}
+
 fn compare(name: &str, baseline: &Path, sfen: &str, depth: usize, expected: u64, pairs: usize) {
     let current = env::current_exe().unwrap();
     let sample = |exe: &Path, repetitions: usize| {
@@ -75,19 +109,18 @@ fn compare(name: &str, baseline: &Path, sfen: &str, depth: usize, expected: u64,
             times[i].push(sample(executables[i], repetitions));
         }
     }
-    let wins = times[0]
+    let mut savings: Vec<_> = times[0]
         .iter()
         .zip(&times[1])
-        .filter(|(a, b)| b < a)
-        .count();
-    let [before, after] = times.map(|mut samples| {
-        samples.sort_by(f64::total_cmp);
-        (samples[(pairs - 1) / 2] + samples[pairs / 2]) / 2.0
-    });
-    println!(
-        "| {name} | {depth} | {expected} | {before:.3} | {after:.3} | {:+.1}% | {wins}/{pairs} |",
-        100.0 * (1.0 - after / before)
-    );
+        .map(|(a, b)| 100.0 * (1.0 - b / a))
+        .collect();
+    let wins = savings.iter().filter(|&&x| x > 0.0).count();
+    let [before, after] = times.map(|mut samples| median(&mut samples));
+    let saved = median(&mut savings);
+    let sd = sample_sd(&savings).map_or_else(|| "—".into(), |x| format!("{x:.2}"));
+    let ci = median_ci(&savings)
+        .map_or_else(|| "—".into(), |(lo, hi)| format!("[{lo:+.2}%, {hi:+.2}%]"));
+    println!("| {name} | {depth} | {expected} | {before:.3} | {after:.3} | {saved:+.2}% | {sd} | {ci} | {wins}/{pairs} |");
 }
 
 fn main() {
@@ -114,8 +147,9 @@ fn main() {
         );
     }
     if baseline.is_some() {
-        println!("| Position | Depth | Nodes | Baseline (ms) | Candidate (ms) | Time saved | Faster pairs |");
-        println!("|---|---:|---:|---:|---:|---:|---:|");
+        println!("Savings are computed per pair. SD is in percentage points. If the median’s 95% CI includes zero, the direction is unclear. Intervals are per position, without adjustment for multiple comparisons.\n");
+        println!("| Position | Depth | Nodes | Baseline (ms) | Candidate (ms) | Median saved | SD (pp) | 95% CI | Faster pairs |");
+        println!("|---|---:|---:|---:|---:|---:|---:|---:|---:|");
     }
     for &(name, data) in CASES {
         if filter.is_some_and(|case| case != name) {
@@ -137,5 +171,27 @@ fn main() {
         } else {
             verify(name, sfen, depth, expected);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paired_statistics() {
+        let mut values = [2., -1., 1., 0.];
+        assert_eq!(median(&mut values), 0.5);
+        assert_eq!(sample_sd(&values), Some((5.0_f64 / 3.0).sqrt()));
+        assert_eq!(sample_sd(&[1.]), None);
+        assert_eq!(sample_sd(&[1.; 12]), Some(0.0));
+    }
+
+    #[test]
+    fn sign_test_intervals() {
+        let values = [-6., -5., -4., -3., -2., -1., 0., 1., 2., 3., 4., 5.];
+        assert_eq!(median_ci(&values[..5]), None);
+        assert_eq!(median_ci(&values[..6]), Some((-6., -1.)));
+        assert_eq!(median_ci(&values), Some((-4., 3.)));
     }
 }
