@@ -34,7 +34,8 @@ target/release/examples/perft_harness bench ./target/perft-before
 target/release/examples/perft_harness bench ./target/perft-before 30 check
 ```
 
-The benchmark alternates execution order across 12 pairs by default.
+The benchmark shuffles the order independently for each position. In the default 30 pairs, each build runs first 15 times.
+For an odd pair count, a random build gets the extra start. The benchmark logs the first build of each pair to stderr.
 It checks total nodes at the deepest recorded depth and reports median milliseconds per run, excluding process startup and SFEN parsing.
 
 On pull requests targeting `main`, the Perft workflow builds the base and head commits with the same PR harness and fixtures on one runner.
@@ -49,6 +50,6 @@ The table reports the median of these savings and their sample standard deviatio
 The median can differ from the savings calculated from the two median times.
 
 The 95% confidence interval for the median uses a two-sided sign test assuming independent pairs with a common median.
-With 12 pairs the bounds are the third and tenth smallest savings (96.1% coverage for continuous data).
+With 30 pairs the bounds are the 10th and 21st smallest savings (95.7% coverage for continuous data).
 An interval containing zero leaves the direction unclear. Shared runner load can correlate samples, and the intervals are per position without correction for multiple comparisons.
 Repeat small effects on another run. A dash indicates fewer than two pairs for SD or six for a finite interval.

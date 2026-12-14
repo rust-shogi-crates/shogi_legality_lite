@@ -2,7 +2,13 @@ use shogi_core::{PartialPosition, ToUsi};
 use shogi_legality_lite::{all_legal_moves_partial, perft::perft};
 use shogi_usi_parser::FromUsi;
 use std::{
-    collections::BTreeMap, env, hint::black_box, path::Path, process::Command, time::Instant,
+    collections::{hash_map::RandomState, BTreeMap},
+    env,
+    hash::BuildHasher,
+    hint::black_box,
+    path::Path,
+    process::Command,
+    time::Instant,
 };
 
 const CASES: &[(&str, &str)] = &[
@@ -83,6 +89,18 @@ fn median_ci(sorted: &[f64]) -> Option<(f64, f64)> {
     interval
 }
 
+const DEFAULT_PAIRS: usize = 30;
+
+fn first_runners(pairs: usize) -> Vec<usize> {
+    // Shuffle distinct pair IDs using a fresh random key for each position.
+    let key = RandomState::new();
+    let mut ids: Vec<_> = (0..pairs).collect();
+    ids.sort_unstable_by_key(|&id| key.hash_one(id));
+    // For an odd number of pairs, randomize who gets the extra start.
+    let offset = key.hash_one(pairs) as usize % 2;
+    ids.into_iter().map(|id| (id + offset) % 2).collect()
+}
+
 fn compare(name: &str, baseline: &Path, sfen: &str, depth: usize, expected: u64, pairs: usize) {
     let current = env::current_exe().unwrap();
     let sample = |exe: &Path, repetitions: usize| {
@@ -104,8 +122,14 @@ fn compare(name: &str, baseline: &Path, sfen: &str, depth: usize, expected: u64,
     let repetitions = ((100.0 / slower).round() as usize).max(1);
     let mut times = [Vec::new(), Vec::new()];
     let executables = [baseline, current.as_path()];
-    for pair in 0..pairs {
-        for i in [pair % 2, 1 - pair % 2] {
+    let order = first_runners(pairs);
+    let starts: String = order
+        .iter()
+        .map(|&i| if i == 0 { 'B' } else { 'C' })
+        .collect();
+    eprintln!("{name} first in each pair (B=baseline, C=candidate): {starts}");
+    for first in order {
+        for i in [first, 1 - first] {
             times[i].push(sample(executables[i], repetitions));
         }
     }
@@ -125,7 +149,7 @@ fn compare(name: &str, baseline: &Path, sfen: &str, depth: usize, expected: u64,
 
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
-    let mut pairs = 12;
+    let mut pairs = DEFAULT_PAIRS;
     let mut filter = None;
     let baseline = match args.as_slice() {
         [] => None,
@@ -147,6 +171,7 @@ fn main() {
         );
     }
     if baseline.is_some() {
+        println!("Median times over {pairs} pairs with randomized, balanced order. Positive savings mean the candidate was faster.\n");
         println!("Savings are computed per pair. SD is in percentage points. If the median’s 95% CI includes zero, the direction is unclear. Intervals are per position, without adjustment for multiple comparisons.\n");
         println!("| Position | Depth | Nodes | Baseline (ms) | Candidate (ms) | Median saved | SD (pp) | 95% CI | Faster pairs |");
         println!("|---|---:|---:|---:|---:|---:|---:|---:|---:|");
@@ -179,6 +204,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn balanced_starts() {
+        for pairs in [1, 2, 7, 12, DEFAULT_PAIRS] {
+            let order = first_runners(pairs);
+            let baseline = order.iter().filter(|&&i| i == 0).count();
+            let candidate = order.iter().filter(|&&i| i == 1).count();
+            assert_eq!(baseline + candidate, pairs);
+            assert!(baseline.abs_diff(candidate) <= 1);
+        }
+    }
+
+    #[test]
     fn paired_statistics() {
         let mut values = [2., -1., 1., 0.];
         assert_eq!(median(&mut values), 0.5);
@@ -193,5 +229,7 @@ mod tests {
         assert_eq!(median_ci(&values[..5]), None);
         assert_eq!(median_ci(&values[..6]), Some((-6., -1.)));
         assert_eq!(median_ci(&values), Some((-4., 3.)));
+        let ranks: Vec<_> = (1..=30).map(f64::from).collect();
+        assert_eq!(median_ci(&ranks), Some((10., 21.)));
     }
 }

@@ -46,8 +46,6 @@ jobs:
             echo
             echo "main \`$(git -C main rev-parse --short HEAD)\` vs PR \`$(git -C pr rev-parse --short HEAD)\` · [Run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
             echo
-            echo 'Median time over 12 alternating pairs. Positive time savings mean the PR was faster.'
-            echo
             pr/target/release/examples/perft_harness bench main/target/release/examples/perft_harness
           } > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
