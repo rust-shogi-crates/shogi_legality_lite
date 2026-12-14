@@ -9,3 +9,30 @@ This repository handles legality checking of moves in shogi. It consists of two 
 Functions in the `rlib` crate use no constant tables. Crates in this repository are `no_std`-aware, which means they are useful in embedded systems as well as ordinary applications.
 
 Benchmark results are available at: <https://rust-shogi-crates.github.io/shogi_legality_lite/dev/bench/>
+
+## Perft regression checks and paired benchmarks
+
+Run the ten positions from [PR #23](https://github.com/rust-shogi-crates/shogi_legality_lite/pull/23) from the workspace root.
+
+```sh
+cargo run --release --locked --example perft_harness
+```
+
+The harness checks each legal first move and its subtree size at every recorded depth.
+Each [fixture](shogi_legality_lite/examples/perft_harness) starts with SFEN followed by one row per USI move with counts for depths 1 through 3 or 4.
+The first seven positions use the cshogi 1.3.4 results from PR #23.
+For the three positions with a missing king, revisions `3bdcdcd` and `dd9f81f` agreed on all counts.
+
+Save the baseline executable after running the check above, then rebuild after changing the move generator.
+
+```sh
+cp target/release/examples/perft_harness target/perft-before
+# Apply the change, then verify and compare.
+cargo run --release --locked --example perft_harness
+target/release/examples/perft_harness bench ./target/perft-before
+# Repeat only the position in check with 30 pairs.
+target/release/examples/perft_harness bench ./target/perft-before 30 check
+```
+
+The benchmark alternates execution order across 12 pairs by default.
+It checks total nodes at the deepest recorded depth and reports median milliseconds per run, excluding process startup and SFEN parsing.
