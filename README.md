@@ -36,3 +36,8 @@ target/release/examples/perft_harness bench ./target/perft-before 30 check
 
 The benchmark alternates execution order across 12 pairs by default.
 It checks total nodes at the deepest recorded depth and reports median milliseconds per run, excluding process startup and SFEN parsing.
+
+On pull requests targeting `main`, the Perft workflow builds the base and head commits with the same PR harness and fixtures on one runner.
+It verifies both builds and publishes the comparison in the job summary.
+For same-repository PRs other than Dependabot updates, it also updates one PR comment.
+Timing differences are informational and do not gate merging.

@@ -84,7 +84,10 @@ fn compare(name: &str, baseline: &Path, sfen: &str, depth: usize, expected: u64,
         samples.sort_by(f64::total_cmp);
         (samples[(pairs - 1) / 2] + samples[pairs / 2]) / 2.0
     });
-    println!("{name} depth {depth}, {expected} nodes, {repetitions} runs/sample: {before:.3} -> {after:.3} ms ({:.1}% reduction, {wins}/{pairs} faster)", 100.0 * (1.0 - after / before));
+    println!(
+        "| {name} | {depth} | {expected} | {before:.3} | {after:.3} | {:+.1}% | {wins}/{pairs} |",
+        100.0 * (1.0 - after / before)
+    );
 }
 
 fn main() {
@@ -109,6 +112,10 @@ fn main() {
             CASES.iter().any(|(name, _)| name == case),
             "unknown case {case}"
         );
+    }
+    if baseline.is_some() {
+        println!("| Position | Depth | Nodes | Baseline (ms) | Candidate (ms) | Time saved | Faster pairs |");
+        println!("|---|---:|---:|---:|---:|---:|---:|");
     }
     for &(name, data) in CASES {
         if filter.is_some_and(|case| case != name) {
