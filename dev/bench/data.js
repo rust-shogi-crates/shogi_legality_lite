@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797168911407,
+  "lastUpdate": 1797260859705,
   "repoUrl": "https://github.com/rust-shogi-crates/shogi_legality_lite",
   "entries": {
     "Benchmark result (shogi_legality_lite)": [
@@ -1823,6 +1823,72 @@ window.BENCHMARK_DATA = {
             "name": "mate/mate 1",
             "value": 38060220,
             "range": "± 26723",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "3303362+koba-e964@users.noreply.github.com",
+            "name": "Hiroki Kobayashi",
+            "username": "koba-e964"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7c281816ab86a12e557e3d011b7cc46ab1ec28b0",
+          "message": "Merge pull request #30 from rust-shogi-crates/codex/perft-harness\n\ntest: add the perft regression and benchmark harness from #23",
+          "timestamp": "2026-12-15T00:05:13+09:00",
+          "tree_id": "8abf89074404be82d92cced5c4256c05263ebf96",
+          "url": "https://github.com/rust-shogi-crates/shogi_legality_lite/commit/7c281816ab86a12e557e3d011b7cc46ab1ec28b0"
+        },
+        "date": 1797260859135,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "perft/perft 0",
+            "value": 92,
+            "range": "± 2",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 1",
+            "value": 1550,
+            "range": "± 116",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 2",
+            "value": 43998,
+            "range": "± 296",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 3",
+            "value": 1336519,
+            "range": "± 17309",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 4",
+            "value": 38628618,
+            "range": "± 679620",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "mate/mate 0",
+            "value": 2183820,
+            "range": "± 24946",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "mate/mate 1",
+            "value": 23087379,
+            "range": "± 330734",
             "unit": "ns/iter"
           }
         ]
