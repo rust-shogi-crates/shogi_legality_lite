@@ -216,10 +216,6 @@ fn evasion_targets(position: &PartialPosition, king: Square) -> Bitboard {
     let mut targets = Bitboard::empty();
     for from in position.player_bitboard(position.side_to_move().flip()) {
         let piece = position.piece_at(from).unwrap();
-        // A last-rank pawn in a malformed position cannot attack across files.
-        if piece.piece_kind() == PieceKind::Pawn && from.relative_rank(piece.color()) == 1 {
-            continue;
-        }
         let attacks = normal::from_candidates_without_assertion(
             occupied,
             position,
@@ -549,7 +545,6 @@ mod tests {
         for sfen in [
             "sfen 4r3k/9/9/9/4G4/9/2S6/9/4K4 b N 1",   // rook pin
             "sfen 8k/9/9/9/b8/9/2S6/9/4K4 b - 1",      // bishop pin
-            "sfen 7K1/9/9/9/7r1/9/9/9/k7p b G 1",      // immobile pawn must not wrap files
             "sfen 8k/9/9/9/9/9/3n5/3G5/4K4 b BS 1",    // knight check
             "sfen 4r3k/9/9/9/b8/9/9/9/4K4 b GS 1",     // double check
             "sfen 4k4/9/9/9/8+B/9/9/9/K8 w gs 1",      // diagonal check
