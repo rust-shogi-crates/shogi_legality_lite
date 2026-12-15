@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797327679822,
+  "lastUpdate": 1797327898230,
   "repoUrl": "https://github.com/rust-shogi-crates/shogi_legality_lite",
   "entries": {
     "Benchmark result (shogi_legality_lite)": [
@@ -2087,6 +2087,72 @@ window.BENCHMARK_DATA = {
             "name": "mate/mate 1",
             "value": 1588490,
             "range": "± 19409",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "3303362+koba-e964@users.noreply.github.com",
+            "name": "Hiroki Kobayashi",
+            "username": "koba-e964"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8e98de57fdbc13b3346f4b7b64da21c89c2e357a",
+          "message": "Merge pull request #32 from rust-shogi-crates/release/0.1.4\n\nRelease shogi_legality_lite 0.1.4",
+          "timestamp": "2026-12-15T18:42:28+09:00",
+          "tree_id": "492ea028b3df3cb99026928f26706d640f391654",
+          "url": "https://github.com/rust-shogi-crates/shogi_legality_lite/commit/8e98de57fdbc13b3346f4b7b64da21c89c2e357a"
+        },
+        "date": 1797327897576,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "perft/perft 0",
+            "value": 106,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 1",
+            "value": 1010,
+            "range": "± 3",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 2",
+            "value": 28489,
+            "range": "± 39",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 3",
+            "value": 853880,
+            "range": "± 1857",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 4",
+            "value": 24806618,
+            "range": "± 36776",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "mate/mate 0",
+            "value": 80417,
+            "range": "± 38",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "mate/mate 1",
+            "value": 927205,
+            "range": "± 663",
             "unit": "ns/iter"
           }
         ]
