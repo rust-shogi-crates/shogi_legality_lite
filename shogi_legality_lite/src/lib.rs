@@ -264,9 +264,10 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
     // Outside check, only moving the king or the first blocker on a ray
     // from it can expose the king. Rook rays also cover lances.
     let king = position.king_position(side);
-    let checked_king = king.filter(|_| is_in_check_partial_lite(position));
-    let in_check = checked_king.is_some();
-    let targets = checked_king.map(|king| evasion_targets(position, king));
+    let targets = king
+        .filter(|_| is_in_check_partial_lite(position))
+        .map(|king| evasion_targets(position, king));
+    let in_check = targets.is_some();
     let needs_check = match king {
         Some(king) if !in_check => {
             let occupied = !position.vacant_bitboard();
