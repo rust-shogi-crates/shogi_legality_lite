@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797310680832,
+  "lastUpdate": 1797327679822,
   "repoUrl": "https://github.com/rust-shogi-crates/shogi_legality_lite",
   "entries": {
     "Benchmark result (shogi_legality_lite)": [
@@ -2021,6 +2021,72 @@ window.BENCHMARK_DATA = {
             "name": "mate/mate 1",
             "value": 1588162,
             "range": "± 6928",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "3303362+koba-e964@users.noreply.github.com",
+            "name": "Hiroki Kobayashi",
+            "username": "koba-e964"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b60c5065f196fec64e6615cf592e11d5e08d92df",
+          "message": "Merge pull request #31 from rust-shogi-crates/perf-pin-filter\n\nperf: skip king safety checks on rays without enemy sliders",
+          "timestamp": "2026-12-15T18:38:52+09:00",
+          "tree_id": "af7e125b6881706c12bddee232922c8cef7a6a72",
+          "url": "https://github.com/rust-shogi-crates/shogi_legality_lite/commit/b60c5065f196fec64e6615cf592e11d5e08d92df"
+        },
+        "date": 1797327679457,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "perft/perft 0",
+            "value": 145,
+            "range": "± 1",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 1",
+            "value": 1687,
+            "range": "± 40",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 2",
+            "value": 48676,
+            "range": "± 66",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 3",
+            "value": 1440484,
+            "range": "± 7009",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 4",
+            "value": 42264401,
+            "range": "± 58056",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "mate/mate 0",
+            "value": 140916,
+            "range": "± 432",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "mate/mate 1",
+            "value": 1588490,
+            "range": "± 19409",
             "unit": "ns/iter"
           }
         ]
