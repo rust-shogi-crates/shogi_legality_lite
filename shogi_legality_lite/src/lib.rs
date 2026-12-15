@@ -261,8 +261,6 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
     let side = position.side_to_move();
     let my_bb = position.player_bitboard(side);
     let mut result = alloc::vec::Vec::new();
-    // Outside check, only moving the king or the first blocker on a ray
-    // from it can expose the king. Rook rays also cover lances.
     let king = position.king_position(side);
     let targets = king
         .filter(|_| is_in_check_partial_lite(position))
@@ -270,10 +268,24 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
     let in_check = targets.is_some();
     let needs_check = match king {
         Some(king) if !in_check => {
-            let occupied = !position.vacant_bitboard();
-            position.piece_kind_bitboard(PieceKind::King)
-                | normal::rook_range(king.file(), king.rank(), occupied)
-                | normal::bishop_range(king.file(), king.rank(), occupied)
+            // Look through friendly pieces. If no enemy slider is visible on a
+            // set of rays, moving a friendly blocker there cannot expose the king.
+            let enemy = position.player_bitboard(side.flip());
+            let orthogonal = normal::rook_range(king.file(), king.rank(), enemy);
+            let diagonal = normal::bishop_range(king.file(), king.rank(), enemy);
+            let orthogonal_sliders = position.piece_kind_bitboard(PieceKind::Rook)
+                | position.piece_kind_bitboard(PieceKind::ProRook)
+                | position.piece_kind_bitboard(PieceKind::Lance);
+            let diagonal_sliders = position.piece_kind_bitboard(PieceKind::Bishop)
+                | position.piece_kind_bitboard(PieceKind::ProBishop);
+            let mut mask = position.piece_kind_bitboard(PieceKind::King);
+            if !(orthogonal & enemy & orthogonal_sliders).is_empty() {
+                mask |= orthogonal;
+            }
+            if !(diagonal & enemy & diagonal_sliders).is_empty() {
+                mask |= diagonal;
+            }
+            mask
         }
         Some(_) => my_bb,
         None => Bitboard::empty(),
@@ -545,6 +557,9 @@ mod tests {
     fn legal_moves_match_individual_checks() {
         for sfen in [
             "sfen 4r3k/9/9/9/4G4/9/2S6/9/4K4 b N 1",   // rook pin
+            "sfen 4l3k/9/9/9/4G4/9/9/9/4K4 b - 1",     // lance pin
+            "sfen 4+r3k/9/9/9/4G4/9/9/9/4K4 b - 1",    // dragon pin
+            "sfen 4k4/9/6s2/9/8+B/9/9/9/K8 w - 1",     // horse pin
             "sfen 8k/9/9/9/b8/9/2S6/9/4K4 b - 1",      // bishop pin
             "sfen 8k/9/9/9/9/9/3n5/3G5/4K4 b BS 1",    // knight check
             "sfen 4r3k/9/9/9/b8/9/9/9/4K4 b GS 1",     // double check
