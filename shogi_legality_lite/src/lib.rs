@@ -252,23 +252,35 @@ fn evasion_targets(position: &PartialPosition, king: Square) -> Bitboard {
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Move> {
-    use shogi_core::Hand;
-
     if prelegality::will_king_be_captured(position) == Some(true) {
         return alloc::vec::Vec::new();
     }
+
+    let king = position.king_position(position.side_to_move());
+    if let Some(king) = king {
+        if is_in_check_partial_lite(position) {
+            return generate_moves::<true>(position, Some(king), evasion_targets(position, king));
+        }
+    }
+    generate_moves::<false>(position, king, Bitboard::empty())
+}
+
+// Specialize the loops so ordinary moves pay no cost for evasion masks.
+#[cfg(feature = "alloc")]
+fn generate_moves<const IN_CHECK: bool>(
+    position: &PartialPosition,
+    king: Option<Square>,
+    targets: Bitboard,
+) -> alloc::vec::Vec<Move> {
+    use shogi_core::Hand;
 
     let side = position.side_to_move();
     let my_bb = position.player_bitboard(side);
     let mut result = alloc::vec::Vec::new();
     // Outside check, only moving the king or the first blocker on a ray
     // from it can expose the king. Rook rays also cover lances.
-    let king = position.king_position(side);
-    let checked_king = king.filter(|_| is_in_check_partial_lite(position));
-    let in_check = checked_king.is_some();
-    let targets = checked_king.map(|king| evasion_targets(position, king));
     let needs_check = match king {
-        Some(king) if !in_check => {
+        Some(king) if !IN_CHECK => {
             let occupied = !position.vacant_bitboard();
             position.piece_kind_bitboard(PieceKind::King)
                 | normal::rook_range(king.file(), king.rank(), occupied)
@@ -281,10 +293,8 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
         let check_safety = needs_check.contains(from);
         let to_candidates = prelegality::normal_from_candidates(position, from);
         for (index, mut to_candidates) in to_candidates.into_iter().enumerate() {
-            if let Some(mask) = targets {
-                if Some(from) != king {
-                    to_candidates &= mask;
-                }
+            if IN_CHECK && Some(from) != king {
+                to_candidates &= targets;
             }
             let promote = index == 1;
             for to in to_candidates {
@@ -302,8 +312,8 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
         return result;
     }
     let mut drops = position.vacant_bitboard();
-    if let Some(mask) = targets {
-        drops &= mask;
+    if IN_CHECK {
+        drops &= targets;
     }
     for piece_kind in shogi_core::Hand::all_hand_pieces() {
         let count = unsafe { my_hand.count(piece_kind).unwrap_unchecked() };
@@ -314,7 +324,7 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
         for to in drops {
             let mv = Move::Drop { piece, to };
             // A drop can block an attack but cannot expose the king.
-            if prelegality::is_valid(position, mv) && (!in_check || keeps_king_safe(position, mv)) {
+            if prelegality::is_valid(position, mv) && (!IN_CHECK || keeps_king_safe(position, mv)) {
                 result.push(mv);
             }
         }
