@@ -305,25 +305,39 @@ pub(crate) fn normal_from_candidates(position: &PartialPosition, from: Square) -
 ///
 /// Since: 0.1.2
 pub fn all_valid_moves(position: &PartialPosition) -> impl Iterator<Item = Move> + '_ {
-    Square::all()
-        .flat_map(|from| {
-            Square::all().flat_map(move |to| {
-                [false, true]
-                    .into_iter()
-                    .map(move |promote| Move::Normal { from, to, promote })
+    let side = position.side_to_move();
+    let normal = position.player_bitboard(side).flat_map(move |from| {
+        let [plain, promoted] = normal_from_candidates(position, from);
+        // Preserve destination order, with non-promotion first for each square.
+        (plain | promoted).flat_map(move |to| {
+            [false, true].into_iter().filter_map(move |promote| {
+                let targets = if promote { promoted } else { plain };
+                targets
+                    .contains(to)
+                    .then_some(Move::Normal { from, to, promote })
             })
         })
-        .chain(
-            Piece::all()
-                .into_iter()
-                .flat_map(|piece| Square::all().map(move |to| Move::Drop { piece, to })),
-        )
-        .filter(|&mv| is_valid(position, mv))
+    });
+    normal.chain(valid_drops(position, position.vacant_bitboard(), true))
 }
 
-fn all_valid_moves_without_nested_drop_pawn_mate(
+fn valid_drops(
     position: &PartialPosition,
+    targets: Bitboard,
+    check_drop_pawn_mate: bool,
 ) -> impl Iterator<Item = Move> + '_ {
+    let side = position.side_to_move();
+    let hand = position.hand_of_a_player(side);
+    shogi_core::Hand::all_hand_pieces()
+        .filter(move |&kind| hand.count(kind).unwrap_or(0) > 0)
+        .flat_map(move |kind| {
+            let piece = Piece::new(kind, side);
+            targets.map(move |to| Move::Drop { piece, to })
+        })
+        .filter(move |&mv| is_valid_impl(position, mv, check_drop_pawn_mate))
+}
+
+fn mate_replies(position: &PartialPosition, king: Square) -> impl Iterator<Item = Move> + '_ {
     let side = position.side_to_move();
     let normal = position.player_bitboard(side).flat_map(move |from| {
         let [plain, promoted] = normal_from_candidates(position, from);
@@ -339,17 +353,18 @@ fn all_valid_moves_without_nested_drop_pawn_mate(
                 promote: true,
             }))
     });
-    let hand = position.hand_of_a_player(side);
-    let drops = shogi_core::Hand::all_hand_pieces()
-        .filter(move |&kind| hand.count(kind).unwrap_or(0) > 0)
-        .flat_map(move |kind| {
-            let piece = Piece::new(kind, side);
-            position
-                .vacant_bitboard()
-                .map(move |to| Move::Drop { piece, to })
-        })
+    // Only compute interpositions if no board move saved the king.
+    let drops = core::iter::once_with(move || {
+        let mut targets = position.vacant_bitboard();
+        if position.hand_of_a_player(side) != shogi_core::Hand::new()
+            && crate::is_in_check_partial_lite(position)
+        {
+            targets &= crate::evasion_targets(position, king);
+        }
         // Do not recurse into another pawn-drop mate search.
-        .filter(move |&mv| is_valid_impl(position, mv, false));
+        valid_drops(position, targets, false)
+    })
+    .flatten();
     normal.chain(drops)
 }
 
@@ -451,8 +466,8 @@ pub fn will_king_be_captured(position: &PartialPosition) -> Option<bool> {
 ///
 /// Since: 0.1.2
 pub fn is_mate(position: &PartialPosition) -> Option<bool> {
-    position.king_position(position.side_to_move())?; // Early return if no king.
-    let all = all_valid_moves_without_nested_drop_pawn_mate(position);
+    let king = position.king_position(position.side_to_move())?;
+    let all = mate_replies(position, king);
     for mv in all {
         let mut next = position.clone();
         let result = next.make_move(mv);
@@ -469,6 +484,58 @@ mod tests {
     use shogi_usi_parser::FromUsi;
 
     use super::*;
+
+    fn exhaustive(position: &PartialPosition) -> impl Iterator<Item = Move> + '_ {
+        Square::all()
+            .flat_map(|from| {
+                Square::all().flat_map(move |to| {
+                    [false, true]
+                        .into_iter()
+                        .map(move |promote| Move::Normal { from, to, promote })
+                })
+            })
+            .chain(
+                Piece::all()
+                    .into_iter()
+                    .flat_map(|piece| Square::all().map(move |to| Move::Drop { piece, to })),
+            )
+            .filter(|&mv| is_valid(position, mv))
+    }
+
+    #[test]
+    fn valid_moves_match_exhaustive_order() {
+        for sfen in [
+            "startpos",
+            "sfen 7lk/7p1/9/9/9/9/9/9/8R w rbgsnlp 1",
+            "sfen 4k4/3P5/2B6/9/9/9/9/9/4K4 b RGSNLP 1",
+        ] {
+            let position = PartialPosition::from_usi(sfen).unwrap();
+            assert!(
+                all_valid_moves(&position).eq(exhaustive(&position)),
+                "{sfen}"
+            );
+        }
+    }
+
+    #[test]
+    fn mate_drops_only_interpose_when_checked() {
+        for (sfen, count) in [
+            ("sfen 8k/9/9/9/9/9/9/9/8R w g 1", 7),
+            ("sfen 8k/8R/9/9/9/9/9/9/9 w g 1", 0),
+            ("sfen 8k/9/6B2/9/9/9/9/9/8R w g 1", 0),
+            ("sfen 8k/9/9/9/9/9/9/9/9 w g 1", 80),
+        ] {
+            let position = PartialPosition::from_usi(sfen).unwrap();
+            let king = position.king_position(position.side_to_move()).unwrap();
+            assert_eq!(
+                mate_replies(&position, king)
+                    .filter(|mv| mv.is_drop())
+                    .count(),
+                count,
+                "{sfen}"
+            );
+        }
+    }
 
     #[test]
     fn drop_pawn_0() {
