@@ -210,7 +210,6 @@ fn keeps_king_safe(position: &PartialPosition, mv: Move) -> bool {
 }
 
 // Non-king replies must capture the checker or block its line of attack.
-#[cfg(feature = "alloc")]
 fn evasion_targets(position: &PartialPosition, king: Square) -> Bitboard {
     let occupied = !position.vacant_bitboard();
     let mut targets = Bitboard::empty();
