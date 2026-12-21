@@ -324,10 +324,9 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
             continue;
         }
         let piece = Piece::new(piece_kind, side);
-        for to in drops {
-            let mv = Move::Drop { piece, to };
+        for mv in prelegality::valid_drops(position, piece, drops) {
             // A drop can block an attack but cannot expose the king.
-            if prelegality::is_valid(position, mv) && (!in_check || keeps_king_safe(position, mv)) {
+            if !in_check || keeps_king_safe(position, mv) {
                 result.push(mv);
             }
         }

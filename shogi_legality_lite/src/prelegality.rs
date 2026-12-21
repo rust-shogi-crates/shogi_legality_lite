@@ -98,13 +98,11 @@ fn is_valid_impl(position: &PartialPosition, mv: Move, check_drop_pawn_mate: boo
                 }
             }
             // Does a drop-pawn-mate (`打ち歩詰め`, *uchifu-zume*) happen?
-            if check_drop_pawn_mate && piece.piece_kind() == PieceKind::Pawn {
-                let mut next = position.clone();
-                let result = next.make_move(mv); // always Some(())
-                debug_assert_eq!(result, Some(()));
-                if is_mate(&next) == Some(true) {
-                    return false;
-                }
+            if check_drop_pawn_mate
+                && piece.piece_kind() == PieceKind::Pawn
+                && is_drop_pawn_mate(position, mv)
+            {
+                return false;
             }
             true
         }
@@ -301,6 +299,40 @@ pub(crate) fn normal_from_candidates(position: &PartialPosition, from: Square) -
     [unpromote_prohibited.andnot(base), base & promotable]
 }
 
+// The caller supplies a piece in hand and a subset of vacant squares.
+pub(crate) fn valid_drops(
+    position: &PartialPosition,
+    piece: Piece,
+    mut targets: Bitboard,
+) -> impl Iterator<Item = Move> + '_ {
+    let kind = piece.piece_kind();
+    let zone = match piece.color() {
+        Color::Black => BLACK_PROMOTION,
+        Color::White => WHITE_PROMOTION,
+    };
+    match kind {
+        PieceKind::Pawn | PieceKind::Lance => targets &= !(zone & FIRST_RANK),
+        PieceKind::Knight => targets &= !(zone & FIRST_TWO_RANKS),
+        _ => {}
+    }
+    if kind == PieceKind::Pawn {
+        for pawn in position.piece_bitboard(piece) {
+            // Safety: a square's file is in 1..=9 and the mask has nine bits.
+            targets &= !unsafe { Bitboard::from_file_unchecked(pawn.file(), 0x1ff) };
+        }
+    }
+    targets
+        .map(move |to| Move::Drop { piece, to })
+        .filter(move |&mv| kind != PieceKind::Pawn || !is_drop_pawn_mate(position, mv))
+}
+
+fn is_drop_pawn_mate(position: &PartialPosition, mv: Move) -> bool {
+    let mut next = position.clone();
+    let result = next.make_move(mv);
+    debug_assert_eq!(result, Some(()));
+    is_mate(&next) == Some(true)
+}
+
 /// Returns all valid moves without considering king's safety.
 ///
 /// Since: 0.1.2
@@ -324,9 +356,8 @@ pub fn all_valid_moves(position: &PartialPosition) -> impl Iterator<Item = Move>
         .filter(move |&kind| hand.count(kind).unwrap_or(0) > 0)
         .flat_map(move |kind| {
             let piece = Piece::new(kind, side);
-            targets.map(move |to| Move::Drop { piece, to })
-        })
-        .filter(move |&mv| is_valid(position, mv));
+            valid_drops(position, piece, targets)
+        });
     normal.chain(drops)
 }
 
@@ -501,6 +532,9 @@ mod tests {
         for sfen in [
             "startpos",
             "sfen 7lk/7p1/9/9/9/9/9/9/8R w rbgsnlp 1",
+            "sfen 4k4/9/9/9/1P2P3+P/9/9/9/4K4 b RBGSNLP 1",
+            "sfen 4k4/9/9/9/1p2p3+p/9/9/9/4K4 w rbgsnlp 1",
+            "sfen 7lk/7p1/7G1/9/9/9/9/9/4K4 b P 1",
             "sfen 4k4/3P5/2B6/9/9/9/9/9/4K4 b RGSNLP 1",
         ] {
             let position = PartialPosition::from_usi(sfen).unwrap();
