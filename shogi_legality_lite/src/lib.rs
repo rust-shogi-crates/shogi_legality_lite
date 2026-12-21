@@ -567,6 +567,10 @@ mod tests {
             "sfen 4l3k/9/9/9/9/9/3G5/9/4K4 b BS 1",    // lance check
             "sfen 4r3k/9/9/9/9/9/3G5/9/4K4 b BS 1",    // in check, can interpose
             "sfen 3g1ks2/6g2/4S4/7B1/9/9/9/9/9 b G 1", // no king for Black
+            // Drop restrictions for both colors, including promoted pawns.
+            "sfen 4k4/9/9/9/1P2P3+P/9/9/9/4K4 b RBGSNLP 1",
+            "sfen 4k4/9/9/9/1p2p3+p/9/9/9/4K4 w rbgsnlp 1",
+            "sfen 7lk/7p1/7G1/9/9/9/9/9/4K4 b P 1", // pawn-drop mate
         ] {
             let position = PartialPosition::from_usi(sfen).unwrap();
             let moves = all_legal_moves_partial(&position);
