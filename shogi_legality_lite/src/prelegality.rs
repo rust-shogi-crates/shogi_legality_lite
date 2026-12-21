@@ -341,13 +341,22 @@ pub fn all_valid_moves(position: &PartialPosition) -> impl Iterator<Item = Move>
     let normal = position.player_bitboard(side).flat_map(move |from| {
         let [plain, promoted] = normal_from_candidates(position, from);
         // Preserve destination order, with non-promotion first for each square.
-        (plain | promoted).flat_map(move |to| {
-            [false, true].into_iter().filter_map(move |promote| {
-                let targets = if promote { promoted } else { plain };
-                targets
-                    .contains(to)
-                    .then_some(Move::Normal { from, to, promote })
-            })
+        let mut destinations = plain | promoted;
+        let mut pending = None;
+        core::iter::from_fn(move || {
+            if let Some(to) = pending.take() {
+                return Some(Move::Normal {
+                    from,
+                    to,
+                    promote: true,
+                });
+            }
+            let to = destinations.next()?;
+            let promote = !plain.contains(to);
+            if !promote && promoted.contains(to) {
+                pending = Some(to);
+            }
+            Some(Move::Normal { from, to, promote })
         })
     });
     let hand = position.hand_of_a_player(side);
