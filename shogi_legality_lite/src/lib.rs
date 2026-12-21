@@ -260,12 +260,13 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
 
     let side = position.side_to_move();
     let my_bb = position.player_bitboard(side);
-    let mut result = alloc::vec::Vec::new();
     let king = position.king_position(side);
     let targets = king
         .filter(|_| is_in_check_partial_lite(position))
         .map(|king| evasion_targets(position, king));
     let in_check = targets.is_some();
+    // The initial position has 30 moves. Checked positions often have very few.
+    let mut result = alloc::vec::Vec::with_capacity(if in_check { 0 } else { 32 });
     let needs_check = match king {
         Some(king) if !in_check => {
             // Look through friendly pieces. If no enemy slider is visible on a
