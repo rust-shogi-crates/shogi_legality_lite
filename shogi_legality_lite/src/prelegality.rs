@@ -98,13 +98,9 @@ fn is_valid_impl(position: &PartialPosition, mv: Move, check_drop_pawn_mate: boo
                 }
             }
             // Does a drop-pawn-mate (`打ち歩詰め`, *uchifu-zume*) happen?
-            if check_drop_pawn_mate
-                && piece.piece_kind() == PieceKind::Pawn
-                && is_drop_pawn_mate(position, mv)
-            {
-                return false;
-            }
-            true
+            !check_drop_pawn_mate
+                || piece.piece_kind() != PieceKind::Pawn
+                || !is_drop_pawn_mate(position, mv)
         }
     }
 }
