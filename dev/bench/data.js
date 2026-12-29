@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797327898230,
+  "lastUpdate": 1798552420837,
   "repoUrl": "https://github.com/rust-shogi-crates/shogi_legality_lite",
   "entries": {
     "Benchmark result (shogi_legality_lite)": [
@@ -2153,6 +2153,72 @@ window.BENCHMARK_DATA = {
             "name": "mate/mate 1",
             "value": 927205,
             "range": "± 663",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "3303362+koba-e964@users.noreply.github.com",
+            "name": "Hiroki Kobayashi",
+            "username": "koba-e964"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d37608ac93c2e2e359f3dc0f1b7c21c90c8a291a",
+          "message": "Merge pull request #34 from rust-shogi-crates/codex/bitboard-valid-moves\n\nperf: filter legal drops with bitboards and reserve move capacity",
+          "timestamp": "2026-12-29T22:51:28+09:00",
+          "tree_id": "ece57370c0429979cdfd28d15d1e36b75265cabb",
+          "url": "https://github.com/rust-shogi-crates/shogi_legality_lite/commit/d37608ac93c2e2e359f3dc0f1b7c21c90c8a291a"
+        },
+        "date": 1798552420289,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "perft/perft 0",
+            "value": 87,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 1",
+            "value": 822,
+            "range": "± 3",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 2",
+            "value": 23802,
+            "range": "± 74",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 3",
+            "value": 703856,
+            "range": "± 2802",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perft/perft 4",
+            "value": 20038395,
+            "range": "± 80759",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "mate/mate 0",
+            "value": 76234,
+            "range": "± 2576",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "mate/mate 1",
+            "value": 848117,
+            "range": "± 1239",
             "unit": "ns/iter"
           }
         ]
