@@ -260,12 +260,13 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
 
     let side = position.side_to_move();
     let my_bb = position.player_bitboard(side);
-    let mut result = alloc::vec::Vec::new();
     let king = position.king_position(side);
     let targets = king
         .filter(|_| is_in_check_partial_lite(position))
         .map(|king| evasion_targets(position, king));
     let in_check = targets.is_some();
+    // The initial position has 30 moves. Checked positions often have very few.
+    let mut result = alloc::vec::Vec::with_capacity(if in_check { 0 } else { 32 });
     let needs_check = match king {
         Some(king) if !in_check => {
             // Look through friendly pieces. If no enemy slider is visible on a
@@ -324,10 +325,9 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
             continue;
         }
         let piece = Piece::new(piece_kind, side);
-        for to in drops {
-            let mv = Move::Drop { piece, to };
+        for mv in prelegality::valid_drops(position, piece, drops) {
             // A drop can block an attack but cannot expose the king.
-            if prelegality::is_valid(position, mv) && (!in_check || keeps_king_safe(position, mv)) {
+            if !in_check || keeps_king_safe(position, mv) {
                 result.push(mv);
             }
         }
@@ -567,6 +567,10 @@ mod tests {
             "sfen 4l3k/9/9/9/9/9/3G5/9/4K4 b BS 1",    // lance check
             "sfen 4r3k/9/9/9/9/9/3G5/9/4K4 b BS 1",    // in check, can interpose
             "sfen 3g1ks2/6g2/4S4/7B1/9/9/9/9/9 b G 1", // no king for Black
+            // Drop restrictions for both colors, including promoted pawns.
+            "sfen 4k4/9/9/9/1P2P3+P/9/9/9/4K4 b RBGSNLP 1",
+            "sfen 4k4/9/9/9/1p2p3+p/9/9/9/4K4 w rbgsnlp 1",
+            "sfen 7lk/7p1/7G1/9/9/9/9/9/4K4 b P 1", // pawn-drop mate
         ] {
             let position = PartialPosition::from_usi(sfen).unwrap();
             let moves = all_legal_moves_partial(&position);

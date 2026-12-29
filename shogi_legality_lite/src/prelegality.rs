@@ -98,15 +98,9 @@ fn is_valid_impl(position: &PartialPosition, mv: Move, check_drop_pawn_mate: boo
                 }
             }
             // Does a drop-pawn-mate (`打ち歩詰め`, *uchifu-zume*) happen?
-            if check_drop_pawn_mate && piece.piece_kind() == PieceKind::Pawn {
-                let mut next = position.clone();
-                let result = next.make_move(mv); // always Some(())
-                debug_assert_eq!(result, Some(()));
-                if is_mate(&next) == Some(true) {
-                    return false;
-                }
-            }
-            true
+            !check_drop_pawn_mate
+                || piece.piece_kind() != PieceKind::Pawn
+                || !is_drop_pawn_mate(position, mv)
         }
     }
 }
@@ -299,6 +293,41 @@ pub(crate) fn normal_from_candidates(position: &PartialPosition, from: Square) -
         promotable = Bitboard::empty();
     }
     [unpromote_prohibited.andnot(base), base & promotable]
+}
+
+// The caller supplies a piece in hand and a subset of vacant squares.
+#[cfg(feature = "alloc")]
+pub(crate) fn valid_drops(
+    position: &PartialPosition,
+    piece: Piece,
+    mut targets: Bitboard,
+) -> impl Iterator<Item = Move> + '_ {
+    let kind = piece.piece_kind();
+    let zone = match piece.color() {
+        Color::Black => BLACK_PROMOTION,
+        Color::White => WHITE_PROMOTION,
+    };
+    match kind {
+        PieceKind::Pawn | PieceKind::Lance => targets &= !(zone & FIRST_RANK),
+        PieceKind::Knight => targets &= !(zone & FIRST_TWO_RANKS),
+        _ => {}
+    }
+    if kind == PieceKind::Pawn {
+        for pawn in position.piece_bitboard(piece) {
+            // Safety: a square's file is in 1..=9 and the mask has nine bits.
+            targets &= !unsafe { Bitboard::from_file_unchecked(pawn.file(), 0x1ff) };
+        }
+    }
+    targets
+        .map(move |to| Move::Drop { piece, to })
+        .filter(move |&mv| kind != PieceKind::Pawn || !is_drop_pawn_mate(position, mv))
+}
+
+fn is_drop_pawn_mate(position: &PartialPosition, mv: Move) -> bool {
+    let mut next = position.clone();
+    let result = next.make_move(mv);
+    debug_assert_eq!(result, Some(()));
+    is_mate(&next) == Some(true)
 }
 
 /// Returns all valid moves without considering king's safety.
