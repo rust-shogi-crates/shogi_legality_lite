@@ -280,11 +280,30 @@ pub fn all_legal_moves_partial(position: &PartialPosition) -> alloc::vec::Vec<Mo
             let diagonal_sliders = position.piece_kind_bitboard(PieceKind::Bishop)
                 | position.piece_kind_bitboard(PieceKind::ProBishop);
             let mut mask = position.piece_kind_bitboard(PieceKind::King);
-            if !(orthogonal & enemy & orthogonal_sliders).is_empty() {
-                mask |= orthogonal;
-            }
-            if !(diagonal & enemy & diagonal_sliders).is_empty() {
-                mask |= diagonal;
+            // Only a lone friendly blocker can expose a slider in one move.
+            // Treat lances conservatively regardless of direction.
+            for slider in
+                (orthogonal & enemy & orthogonal_sliders) | (diagonal & enemy & diagonal_sliders)
+            {
+                let df = (slider.file() as i8 - king.file() as i8).signum();
+                let dr = (slider.rank() as i8 - king.rank() as i8).signum();
+                let mut at = king;
+                let mut blocker = None;
+                while let Some(sq) = at.shift(df, dr) {
+                    if sq == slider {
+                        if let Some(s) = blocker {
+                            mask |= s;
+                        }
+                        break;
+                    }
+                    if my_bb.contains(sq) {
+                        if blocker.is_some() {
+                            break;
+                        }
+                        blocker = Some(sq);
+                    }
+                    at = sq;
+                }
             }
             mask
         }
@@ -567,6 +586,10 @@ mod tests {
             "sfen 4l3k/9/9/9/9/9/3G5/9/4K4 b BS 1",    // lance check
             "sfen 4r3k/9/9/9/9/9/3G5/9/4K4 b BS 1",    // in check, can interpose
             "sfen 3g1ks2/6g2/4S4/7B1/9/9/9/9/9 b G 1", // no king for Black
+            // Two blockers on one ray, then single blockers on separate rays.
+            "sfen 4r3k/9/4S4/9/4G4/9/9/9/4K4 b - 1",
+            "sfen 4r3k/9/9/9/b3G4/9/2S6/9/4K4 b - 1",
+            "sfen 4k4/9/2s6/9/B3g4/9/9/9/4R3K w - 1",
             // Drop restrictions for both colors, including promoted pawns.
             "sfen 4k4/9/9/9/1P2P3+P/9/9/9/4K4 b RBGSNLP 1",
             "sfen 4k4/9/9/9/1p2p3+p/9/9/9/4K4 w rbgsnlp 1",
