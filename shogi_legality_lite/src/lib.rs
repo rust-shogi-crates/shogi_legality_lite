@@ -374,12 +374,15 @@ pub fn normal_from_candidates(position: &PartialPosition, from: Square) -> Bitbo
 /// Since: 0.1.1
 pub fn normal_to_candidates(position: &PartialPosition, to: Square, piece: Piece) -> Bitboard {
     let mut result = Bitboard::empty();
-    for from in Square::all() {
-        for promote in [true, false] {
-            let mv = Move::Normal { from, to, promote };
-            if is_legal_partial_lite(position, mv) && position.piece_at(from) == Some(piece) {
-                result |= from;
-            }
+    if piece.color() != position.side_to_move() {
+        return result;
+    }
+    for from in position.piece_bitboard(piece) {
+        if [false, true]
+            .into_iter()
+            .any(|promote| is_legal_partial_lite(position, Move::Normal { from, to, promote }))
+        {
+            result |= from;
         }
     }
     result
@@ -393,9 +396,15 @@ pub fn normal_to_candidates(position: &PartialPosition, to: Square, piece: Piece
 /// Since: 0.1.1
 pub fn drop_candidates(position: &PartialPosition, piece: Piece) -> Bitboard {
     let mut result = Bitboard::empty();
-    for to in Square::all() {
+    if piece.color() != position.side_to_move()
+        || position.hand(piece).unwrap_or(0) == 0
+        || will_king_be_captured(position) == Some(true)
+    {
+        return result;
+    }
+    for to in position.vacant_bitboard() {
         let mv = Move::Drop { piece, to };
-        if is_legal_partial_lite(position, mv) {
+        if prelegality::is_valid(position, mv) && keeps_king_safe(position, mv) {
             result |= to;
         }
     }
@@ -536,6 +545,41 @@ pub extern "C" fn is_in_check_partial_lite(position: &PartialPosition) -> bool {
 mod tests {
     use super::*;
     use shogi_usi_parser::FromUsi;
+
+    #[test]
+    fn candidate_queries_match_legal_moves() {
+        for sfen in [
+            "sfen 8k/4P4/9/9/9/9/9/9/4K4 b PLNG 1",
+            "sfen 4k4/9/4g4/9/9/9/4s4/9/4R3K w pbg 1",
+            "sfen 4r3k/9/9/9/9/9/3G5/9/4K4 b BS 1",
+            "sfen 7lk/7p1/7G1/9/9/9/9/9/4K4 b P 1",
+            "sfen 3g1ks2/6g2/4S4/7B1/9/9/9/9/9 b G 1",
+        ] {
+            let position = PartialPosition::from_usi(sfen).unwrap();
+            let moves = all_legal_moves_partial(&position);
+            for piece in Piece::all() {
+                let mut drops = Bitboard::empty();
+                let mut sources = [Bitboard::empty(); 81];
+                for &mv in &moves {
+                    match mv {
+                        Move::Drop { piece: p, to } if p == piece => drops |= to,
+                        Move::Normal { from, to, .. } if position.piece_at(from) == Some(piece) => {
+                            sources[to.index() as usize - 1] |= from;
+                        }
+                        _ => {}
+                    }
+                }
+                assert_eq!(drop_candidates(&position, piece), drops, "{sfen} {piece:?}");
+                for to in Square::all() {
+                    assert_eq!(
+                        normal_to_candidates(&position, to, piece),
+                        sources[to.index() as usize - 1],
+                        "{sfen} {piece:?} {to:?}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn all_legal_moves_partial_works_0() {
