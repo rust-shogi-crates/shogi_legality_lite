@@ -256,6 +256,7 @@ const WHITE_PROMOTION: Bitboard = {
     result
 };
 
+#[inline(always)]
 pub(crate) fn normal_from_candidates(position: &PartialPosition, from: Square) -> [Bitboard; 2] {
     let side = position.side_to_move();
     let from_piece = if let Some(x) = position.piece_at(from) {
@@ -273,6 +274,9 @@ pub(crate) fn normal_from_candidates(position: &PartialPosition, from: Square) -
     let my_bb = position.player_bitboard(side);
     let my_bb = my_bb | position.piece_kind_bitboard(PieceKind::King);
     let base = my_bb.andnot(valid_to);
+    if base.is_empty() {
+        return [Bitboard::empty(); 2];
+    }
     // Stuck?
     let mut unpromote_prohibited = Bitboard::empty();
     match from_piece.piece_kind() {
@@ -530,5 +534,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(is_mate(&position), Some(false));
+    }
+
+    #[test]
+    fn blocked_piece_in_promotion_zone_has_no_targets() {
+        let position = PartialPosition::from_usi("sfen 8k/4G4/4P4/9/9/9/9/9/4K4 b - 1").unwrap();
+        assert_eq!(
+            normal_from_candidates(&position, Square::SQ_5C),
+            [Bitboard::empty(); 2]
+        );
     }
 }
