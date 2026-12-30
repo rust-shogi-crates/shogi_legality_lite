@@ -41,3 +41,7 @@ harness = false
 [[bench]]
 name = "mate_solver"
 harness = false
+
+[[bench]]
+name = "candidates"
+harness = false
